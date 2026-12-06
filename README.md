@@ -16,7 +16,8 @@ The conversion remains incomplete: durable metadata-allocation rollback,
 global allocation ownership, staged/legacy allocation consolidation,
 paging-write/COW synchronization, and volume rundown still need work. The
 nonblocking paging-write/COW transition gate is enabled in the default build;
-it rejects paging writes while transitions are active instead of waiting.
+it defers paging writes while transitions are active and reposts them after
+the current resources are released.
 Guarded FastFAT-style fast-I/O and asynchronous paths remain disabled by
 default.
 

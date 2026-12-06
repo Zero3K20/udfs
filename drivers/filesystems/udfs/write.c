@@ -278,13 +278,13 @@ UDFCommonWrite(PIRP_CONTEXT IrpContext, PIRP Irp)
     _SEH2_TRY
     {
 #if defined(UDFS_EXPERIMENTAL_COW_PAGING_GATE) && UDFS_EXPERIMENTAL_COW_PAGING_GATE
-        // Do not wait or repost with a Cache Manager-owned FCB resource.
-        // Reject before any write mutation if a COW transition is active.
+        // Defer before any write mutation if a COW transition is active.
+        // The outer finally releases resources before reposting STATUS_CANT_WAIT.
         if (PagingIo && TypeOfOpen != UserVolumeOpen)
         {
             CowPagingHeld = UDFCowPagingEnter(Vcb);
             if (!CowPagingHeld)
-                try_return(Status = STATUS_DEVICE_BUSY);
+                try_return(Status = STATUS_CANT_WAIT);
         }
 #endif
 
