@@ -211,17 +211,12 @@ UDFDispatchWrite(PIRP_CONTEXT IrpContext, PIRP Irp)
 static NTSTATUS
 UDFDispatchWorkerClose(PIRP_CONTEXT IrpContext, PIRP Irp)
 {
-    UNREFERENCED_PARAMETER(IrpContext);
-    UNREFERENCED_PARAMETER(Irp);
-
-    NT_ASSERT(FALSE);
-    return STATUS_SUCCESS;
+    return UDFCommonClose(IrpContext, Irp);
 }
 
 static NTSTATUS
 UDFDispatchWorkerPnp(PIRP_CONTEXT IrpContext, PIRP Irp)
 {
-    NT_ASSERT(FALSE);
     return UDFCommonPnp(IrpContext, Irp);
 }
 
