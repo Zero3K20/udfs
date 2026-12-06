@@ -486,5 +486,3 @@ Return Value:
 
     return STATUS_PENDING;
 }
-
-

@@ -2318,4 +2318,3 @@ UDFLockUserBuffer(PIRP_CONTEXT IrpContext, ULONG BufferLength, LOCK_OPERATION Lo
 
     return (RC);
 } // end UDFLockUserBuffer()
-

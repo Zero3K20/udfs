@@ -257,5 +257,3 @@ UDFFspDispatch(IN PVOID Context // actually is a pointer to IRPContext structure
 
     return;
 } // end UDFFspDispatch()
-
-

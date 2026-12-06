@@ -449,4 +449,3 @@ UDFFastIoQueryNetInfo(IN PFILE_OBJECT FileObject,
     return UDFFastQueryInformation(FileObject, Wait, Buffer, IoStatus,
                                    FileNetworkOpenInformation, sizeof(FILE_NETWORK_OPEN_INFORMATION), DeviceObject);
 }
-

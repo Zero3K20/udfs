@@ -134,4 +134,3 @@ UDFCheckAccessRights(PFILE_OBJECT FileObject, // OPTIONAL
     }
     return RC;
 } // end UDFCheckAccessRights()
-

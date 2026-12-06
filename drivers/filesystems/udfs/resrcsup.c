@@ -527,5 +527,3 @@ UDFFastIoRelCcFlush(IN PFILE_OBJECT FileObject, IN PDEVICE_OBJECT DeviceObject)
     UDFReleaseCacheCallback(Fcb, Fcb->Header.Resource);
     return STATUS_SUCCESS;
 } // end UDFFastIoRelCcFlush()
-
-
