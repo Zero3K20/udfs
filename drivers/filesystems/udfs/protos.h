@@ -562,19 +562,11 @@ UDFFastUnlockAllByKey(_In_ PFILE_OBJECT FileObject,
 * Prototypes for the file misc.cpp
 *************************************************************************/
 
-_IRQL_requires_max_(APC_LEVEL) __drv_dispatchType(DRIVER_DISPATCH) __drv_dispatchType(IRP_MJ_CREATE)
-    __drv_dispatchType(IRP_MJ_CLOSE) __drv_dispatchType(IRP_MJ_READ)
-        __drv_dispatchType(IRP_MJ_WRITE) __drv_dispatchType(IRP_MJ_QUERY_INFORMATION)
-            __drv_dispatchType(IRP_MJ_SET_INFORMATION)
-                __drv_dispatchType(IRP_MJ_QUERY_VOLUME_INFORMATION)
-                    __drv_dispatchType(IRP_MJ_DIRECTORY_CONTROL)
-                        __drv_dispatchType(IRP_MJ_FILE_SYSTEM_CONTROL)
-                            __drv_dispatchType(IRP_MJ_DEVICE_CONTROL)
-                                __drv_dispatchType(IRP_MJ_LOCK_CONTROL)
-                                    __drv_dispatchType(IRP_MJ_CLEANUP)
-                                        __drv_dispatchType(IRP_MJ_PNP)
-                                            __drv_dispatchType(IRP_MJ_SHUTDOWN) NTSTATUS NTAPI
-    UDFFsdDispatch(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP Irp);
+VOID
+UDFInitializeDispatchTable(PDRIVER_OBJECT DriverObject);
+
+NTSTATUS
+UDFDispatchWorkerOperation(PIRP_CONTEXT IrpContext, PIRP Irp);
 
 LONG
 UDFExceptionFilter(PIRP_CONTEXT IrpContext, PEXCEPTION_POINTERS ExceptionPointer);

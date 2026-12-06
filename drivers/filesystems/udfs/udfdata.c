@@ -17,19 +17,31 @@
 
 #include "udffs.h"
 
-_IRQL_requires_max_(APC_LEVEL) __drv_dispatchType(DRIVER_DISPATCH) __drv_dispatchType(IRP_MJ_CREATE)
-    __drv_dispatchType(IRP_MJ_CLOSE) __drv_dispatchType(IRP_MJ_READ)
-        __drv_dispatchType(IRP_MJ_WRITE) __drv_dispatchType(IRP_MJ_QUERY_INFORMATION)
-            __drv_dispatchType(IRP_MJ_SET_INFORMATION)
-                __drv_dispatchType(IRP_MJ_QUERY_VOLUME_INFORMATION)
-                    __drv_dispatchType(IRP_MJ_DIRECTORY_CONTROL)
-                        __drv_dispatchType(IRP_MJ_FILE_SYSTEM_CONTROL)
-                            __drv_dispatchType(IRP_MJ_DEVICE_CONTROL)
-                                __drv_dispatchType(IRP_MJ_LOCK_CONTROL)
-                                    __drv_dispatchType(IRP_MJ_CLEANUP)
-                                        __drv_dispatchType(IRP_MJ_PNP)
-                                            __drv_dispatchType(IRP_MJ_SHUTDOWN) NTSTATUS NTAPI
-    UDFFsdDispatch(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP Irp)
+typedef NTSTATUS (*UDF_COMMON_DISPATCH_ROUTINE)(PIRP_CONTEXT IrpContext, PIRP Irp);
+
+static NTSTATUS
+UDFDispatchIrp(PDEVICE_OBJECT DeviceObject,
+               PIRP Irp,
+               UDF_COMMON_DISPATCH_ROUTINE Operation);
+
+static NTSTATUS
+UDFDispatchRead(PIRP_CONTEXT IrpContext, PIRP Irp);
+
+static NTSTATUS
+UDFDispatchWrite(PIRP_CONTEXT IrpContext, PIRP Irp);
+
+static NTSTATUS
+UDFDispatchWorkerClose(PIRP_CONTEXT IrpContext, PIRP Irp);
+
+static NTSTATUS
+UDFDispatchWorkerPnp(PIRP_CONTEXT IrpContext, PIRP Irp);
+
+static UDF_COMMON_DISPATCH_ROUTINE UdfWorkerDispatchTable[IRP_MJ_MAXIMUM_FUNCTION + 1];
+
+_IRQL_requires_max_(APC_LEVEL) static NTSTATUS
+UDFDispatchIrp(_In_ PDEVICE_OBJECT DeviceObject,
+               _Inout_ PIRP Irp,
+               UDF_COMMON_DISPATCH_ROUTINE Operation)
 
 /*++
 
@@ -152,122 +164,7 @@ Return Value:
                 UDFCleanupIrpContext(IrpContext, FALSE);
             }
 
-            // Case on the major irp code.
-
-            switch (IrpContext->MajorFunction)
-            {
-
-                case IRP_MJ_CREATE:
-
-                    Status = UDFCommonCreate(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_CLOSE:
-
-                    Status = UDFCommonClose(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_READ:
-
-                    // If this is an Mdl complete request, don't go through
-                    // common read.
-
-                    if (FlagOn(IrpContext->MinorFunction, IRP_MN_COMPLETE))
-                    {
-
-                        Status = UDFCompleteMdl(IrpContext, Irp);
-                    }
-                    else
-                    {
-
-                        Status = UDFCommonRead(IrpContext, Irp);
-                    }
-
-                    break;
-
-                case IRP_MJ_WRITE:
-
-                    // If this is an Mdl complete request, don't go through
-                    // common write.
-
-                    if (FlagOn(IrpContext->MinorFunction, IRP_MN_COMPLETE))
-                    {
-
-                        Status = UDFCompleteMdl(IrpContext, Irp);
-                    }
-                    else
-                    {
-
-                        Status = UDFCommonWrite(IrpContext, Irp);
-                    }
-
-                    break;
-
-                case IRP_MJ_QUERY_INFORMATION:
-
-                    Status = UDFCommonQueryInfo(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_SET_INFORMATION:
-
-                    Status = UDFCommonSetInfo(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_FLUSH_BUFFERS:
-
-                    Status = UDFCommonFlush(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_QUERY_VOLUME_INFORMATION:
-
-                    Status = UDFCommonQueryVolInfo(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_SET_VOLUME_INFORMATION:
-
-                    Status = UDFCommonSetVolInfo(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_DIRECTORY_CONTROL:
-
-                    Status = UDFCommonDirControl(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_FILE_SYSTEM_CONTROL:
-
-                    Status = UDFCommonFsControl(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_DEVICE_CONTROL:
-
-                    Status = UDFCommonDevControl(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_LOCK_CONTROL:
-
-                    Status = UDFCommonLockControl(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_CLEANUP:
-
-                    Status = UDFCommonCleanup(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_PNP:
-
-                    Status = UDFCommonPnp(IrpContext, Irp);
-                    break;
-
-                case IRP_MJ_SHUTDOWN:
-
-                    Status = UDFCommonShutdown(IrpContext, Irp);
-                    break;
-
-                default:
-
-                    Status = STATUS_INVALID_DEVICE_REQUEST;
-                    UDFCompleteRequest(IrpContext, Irp, Status);
-            }
+            Status = Operation(IrpContext, Irp);
         }
         _SEH2_EXCEPT(UDFExceptionFilter(IrpContext, _SEH2_GetExceptionInformation()))
         {
@@ -287,4 +184,135 @@ Return Value:
     NT_ASSERT(SaveIrql == KeGetCurrentIrql());
 
     return Status;
+}
+
+static NTSTATUS
+UDFDispatchRead(PIRP_CONTEXT IrpContext, PIRP Irp)
+{
+    if (FlagOn(IrpContext->MinorFunction, IRP_MN_COMPLETE))
+    {
+        return UDFCompleteMdl(IrpContext, Irp);
+    }
+
+    return UDFCommonRead(IrpContext, Irp);
+}
+
+static NTSTATUS
+UDFDispatchWrite(PIRP_CONTEXT IrpContext, PIRP Irp)
+{
+    if (FlagOn(IrpContext->MinorFunction, IRP_MN_COMPLETE))
+    {
+        return UDFCompleteMdl(IrpContext, Irp);
+    }
+
+    return UDFCommonWrite(IrpContext, Irp);
+}
+
+static NTSTATUS
+UDFDispatchWorkerClose(PIRP_CONTEXT IrpContext, PIRP Irp)
+{
+    UNREFERENCED_PARAMETER(IrpContext);
+    UNREFERENCED_PARAMETER(Irp);
+
+    NT_ASSERT(FALSE);
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS
+UDFDispatchWorkerPnp(PIRP_CONTEXT IrpContext, PIRP Irp)
+{
+    NT_ASSERT(FALSE);
+    return UDFCommonPnp(IrpContext, Irp);
+}
+
+#define UDF_DEFINE_MAJOR_DISPATCH(Name, Operation)                                              \
+    static NTSTATUS NTAPI Name(PDEVICE_OBJECT DeviceObject, PIRP Irp)                            \
+    {                                                                                            \
+        return UDFDispatchIrp(DeviceObject, Irp, Operation);                                    \
+    }
+
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchCreate, UDFCommonCreate)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchClose, UDFCommonClose)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchReadEntry, UDFDispatchRead)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchWriteEntry, UDFDispatchWrite)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchQueryInformation, UDFCommonQueryInfo)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchSetInformation, UDFCommonSetInfo)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchFlushBuffers, UDFCommonFlush)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchQueryVolumeInformation, UDFCommonQueryVolInfo)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchSetVolumeInformation, UDFCommonSetVolInfo)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchDirectoryControl, UDFCommonDirControl)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchFileSystemControl, UDFCommonFsControl)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchDeviceControl, UDFCommonDevControl)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchLockControl, UDFCommonLockControl)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchCleanup, UDFCommonCleanup)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchPnp, UDFCommonPnp)
+UDF_DEFINE_MAJOR_DISPATCH(UDFDispatchShutdown, UDFCommonShutdown)
+
+#undef UDF_DEFINE_MAJOR_DISPATCH
+
+VOID
+UDFInitializeDispatchTable(PDRIVER_OBJECT DriverObject)
+{
+    RtlZeroMemory(UdfWorkerDispatchTable, sizeof(UdfWorkerDispatchTable));
+
+    UdfWorkerDispatchTable[IRP_MJ_CREATE] = UDFCommonCreate;
+    UdfWorkerDispatchTable[IRP_MJ_CLOSE] = UDFDispatchWorkerClose;
+    UdfWorkerDispatchTable[IRP_MJ_READ] = UDFCommonRead;
+    UdfWorkerDispatchTable[IRP_MJ_WRITE] = UDFCommonWrite;
+    UdfWorkerDispatchTable[IRP_MJ_QUERY_INFORMATION] = UDFCommonQueryInfo;
+    UdfWorkerDispatchTable[IRP_MJ_SET_INFORMATION] = UDFCommonSetInfo;
+    UdfWorkerDispatchTable[IRP_MJ_FLUSH_BUFFERS] = UDFCommonFlush;
+    UdfWorkerDispatchTable[IRP_MJ_QUERY_VOLUME_INFORMATION] = UDFCommonQueryVolInfo;
+    UdfWorkerDispatchTable[IRP_MJ_SET_VOLUME_INFORMATION] = UDFCommonSetVolInfo;
+    UdfWorkerDispatchTable[IRP_MJ_DIRECTORY_CONTROL] = UDFCommonDirControl;
+    UdfWorkerDispatchTable[IRP_MJ_FILE_SYSTEM_CONTROL] = UDFCommonFsControl;
+    UdfWorkerDispatchTable[IRP_MJ_DEVICE_CONTROL] = UDFCommonDevControl;
+    UdfWorkerDispatchTable[IRP_MJ_LOCK_CONTROL] = UDFCommonLockControl;
+    UdfWorkerDispatchTable[IRP_MJ_CLEANUP] = UDFCommonCleanup;
+    UdfWorkerDispatchTable[IRP_MJ_PNP] = UDFDispatchWorkerPnp;
+    UdfWorkerDispatchTable[IRP_MJ_SHUTDOWN] = UDFCommonShutdown;
+
+    DriverObject->MajorFunction[IRP_MJ_CREATE] = UDFDispatchCreate;
+    DriverObject->MajorFunction[IRP_MJ_CLOSE] = UDFDispatchClose;
+    DriverObject->MajorFunction[IRP_MJ_READ] = UDFDispatchReadEntry;
+    DriverObject->MajorFunction[IRP_MJ_WRITE] = UDFDispatchWriteEntry;
+    DriverObject->MajorFunction[IRP_MJ_QUERY_INFORMATION] = UDFDispatchQueryInformation;
+    DriverObject->MajorFunction[IRP_MJ_SET_INFORMATION] = UDFDispatchSetInformation;
+    DriverObject->MajorFunction[IRP_MJ_FLUSH_BUFFERS] = UDFDispatchFlushBuffers;
+    DriverObject->MajorFunction[IRP_MJ_QUERY_VOLUME_INFORMATION] =
+        UDFDispatchQueryVolumeInformation;
+    DriverObject->MajorFunction[IRP_MJ_SET_VOLUME_INFORMATION] =
+        UDFDispatchSetVolumeInformation;
+    DriverObject->MajorFunction[IRP_MJ_DIRECTORY_CONTROL] = UDFDispatchDirectoryControl;
+    DriverObject->MajorFunction[IRP_MJ_FILE_SYSTEM_CONTROL] = UDFDispatchFileSystemControl;
+    DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] = UDFDispatchDeviceControl;
+    DriverObject->MajorFunction[IRP_MJ_LOCK_CONTROL] = UDFDispatchLockControl;
+    DriverObject->MajorFunction[IRP_MJ_CLEANUP] = UDFDispatchCleanup;
+    DriverObject->MajorFunction[IRP_MJ_PNP] = UDFDispatchPnp;
+    DriverObject->MajorFunction[IRP_MJ_SHUTDOWN] = UDFDispatchShutdown;
+}
+
+NTSTATUS
+UDFDispatchWorkerOperation(PIRP_CONTEXT IrpContext, PIRP Irp)
+{
+    UDF_COMMON_DISPATCH_ROUTINE Operation;
+    NTSTATUS Status;
+
+    if (IrpContext->MajorFunction > IRP_MJ_MAXIMUM_FUNCTION)
+    {
+        Operation = NULL;
+    }
+    else
+    {
+        Operation = UdfWorkerDispatchTable[IrpContext->MajorFunction];
+    }
+
+    if (Operation == NULL)
+    {
+        Status = STATUS_INVALID_DEVICE_REQUEST;
+        UDFCompleteRequest(IrpContext, Irp, Status);
+        return Status;
+    }
+
+    return Operation(IrpContext, Irp);
 }

@@ -6,10 +6,17 @@ This repository contains the UDFS kernel filesystem driver from the
 `11ccb6a5482fa7641f7a4185074195414fc8c7fa`.
 
 The driver is located at
-`/home/runner/work/udfs/udfs/drivers/filesystems/udfs`. It follows the
-ReactOS filesystem-driver model used by FastFAT, including IRP major-function
-and Fast I/O dispatch tables, while retaining UDFS-specific volume parsing,
-allocation, and metadata handling.
+`/home/runner/work/udfs/udfs/drivers/filesystems/udfs`. The FastFAT-based
+rewrite is incremental: the filesystem front end now registers separate
+handlers for each supported IRP major function and routes posted requests
+through an operation table, following FastFAT's dispatch structure. The
+existing UDF format engine remains in place to preserve the UDF-specific
+volume parsing, allocation, metadata, and read/write behavior.
+
+The current revision limits are UDF 2.60 for reads and UDF 2.50 for writes.
+This dispatch refactor is only the first architectural step; the UDF format
+engine, FCB/VCB lifecycle, and cache/I/O integration have not yet been
+reworked around FastFAT.
 
 The driver is built as part of a complete ReactOS source tree, using the
 project's existing CMake build system. The module CMake file depends on

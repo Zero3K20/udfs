@@ -331,35 +331,7 @@ UDFInitializeFunctionPointers(PDRIVER_OBJECT DriverObject // created by the I/O 
     // data is not in the cache, or the request is not buffered, we may,
     // set up for Direct I/O by hand.
 
-    // Initialize the driver object with this driver's entry points.
-    //
-    // NOTE - Each entry in the dispatch table must have an entry in
-    // the Fsp/Fsd dispatch switch statements.
-
-    DriverObject->MajorFunction[IRP_MJ_CREATE] = DriverObject->MajorFunction[IRP_MJ_CLOSE] =
-        DriverObject->MajorFunction[IRP_MJ_READ] = DriverObject->MajorFunction[IRP_MJ_WRITE] =
-            DriverObject->MajorFunction[IRP_MJ_QUERY_INFORMATION] =
-                DriverObject->MajorFunction[IRP_MJ_SET_INFORMATION] =
-                    DriverObject->MajorFunction[IRP_MJ_FLUSH_BUFFERS] =
-
-                        // To implement support for querying and modifying volume attributes
-        // (volume information query/set operations), enable initialization
-        // of the following two function pointers and then implement the supporting
-        // functions.
-        DriverObject->MajorFunction[IRP_MJ_QUERY_VOLUME_INFORMATION] =
-            DriverObject->MajorFunction[IRP_MJ_SET_VOLUME_INFORMATION] =
-                DriverObject->MajorFunction[IRP_MJ_DIRECTORY_CONTROL] =
-                    // To implement support for file system IOCTL calls, enable initialization
-        // of the following function pointer and implement appropriate support.
-        DriverObject->MajorFunction[IRP_MJ_FILE_SYSTEM_CONTROL] =
-            DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] =
-                DriverObject->MajorFunction[IRP_MJ_SHUTDOWN] =
-                    // For byte-range lock support, enable initialization of the following
-        // function pointer and implement appropriate support.
-        DriverObject->MajorFunction[IRP_MJ_LOCK_CONTROL] =
-            DriverObject->MajorFunction[IRP_MJ_CLEANUP] =
-
-                DriverObject->MajorFunction[IRP_MJ_PNP] = (PDRIVER_DISPATCH)UDFFsdDispatch;
+    UDFInitializeDispatchTable(DriverObject);
 #pragma prefast(pop)
 
     // Now, it is time to initialize the fast-io stuff ...
