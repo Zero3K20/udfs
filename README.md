@@ -14,8 +14,11 @@ allocation, metadata, and on-disk I/O.
 The current revision limits are UDF 2.60 for reads and UDF 2.50 for writes.
 The conversion remains incomplete: durable metadata-allocation rollback,
 global allocation ownership, staged/legacy allocation consolidation,
-paging-write/COW synchronization, and volume rundown still need work. Guarded
-FastFAT-style fast-I/O and asynchronous paths remain disabled by default.
+paging-write/COW synchronization, and volume rundown still need work. The
+nonblocking paging-write/COW transition gate is enabled in the default build;
+it rejects paging writes while transitions are active instead of waiting.
+Guarded FastFAT-style fast-I/O and asynchronous paths remain disabled by
+default.
 
 The supplied Phase 119 validation archive reports 115 host regression
 harnesses passing. These tests and structural checks do not replace a ReactOS

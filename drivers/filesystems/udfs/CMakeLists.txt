@@ -78,10 +78,7 @@ if(UDFS_EXPERIMENTAL_ASYNC_VERIFY_REPOST)
     target_compile_definitions(udfs PRIVATE UDFS_EXPERIMENTAL_ASYNC_VERIFY_REPOST=1)
 endif()
 
-option(UDFS_EXPERIMENTAL_COW_PAGING_GATE "Enable nonblocking paging-write/COW transition admission" OFF)
-if(UDFS_EXPERIMENTAL_COW_PAGING_GATE)
-    target_compile_definitions(udfs PRIVATE UDFS_EXPERIMENTAL_COW_PAGING_GATE=1)
-endif()
+target_compile_definitions(udfs PRIVATE UDFS_EXPERIMENTAL_COW_PAGING_GATE=1)
 
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     target_compile_options(udfs PRIVATE -Wno-unused-but-set-variable)
